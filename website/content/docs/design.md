@@ -16,6 +16,7 @@ healthsync/
 │   ├── root.go                # Root command, --db flag
 │   ├── parse.go               # Parse command with verbose logging
 │   ├── query.go               # Query with format options
+│   ├── db.go                  # Database stats (db info)
 │   ├── server.go              # HTTP server command
 │   ├── skills.go              # Skills install/uninstall/status
 │   ├── skills_embed.go        # go:embed for embedded skill files
@@ -30,8 +31,10 @@ healthsync/
 │   ├── server/                # HTTP server
 │   │   ├── server.go          # Chi router, graceful shutdown
 │   │   └── handlers.go        # Upload, status, query endpoints
-│   └── skills/                # Generic skill management package
-│       └── skills.go          # Install, Uninstall, DetectAgents, version tracking
+│   ├── skills/                # Generic skill management package
+│   │   └── skills.go          # Install, Uninstall, DetectAgents, version tracking
+│   └── update/                # Background update check
+│       └── check.go           # GitHub releases check with 24h cache
 └── main.go
 ```
 
@@ -43,9 +46,9 @@ Apple Health exports can be 950MB+. The parser uses constant memory (~10MB) by:
 
 2. **Token-based parsing** — `xml.NewDecoder` + `Token()` loop. Only calls `DecodeElement()` for `<Record>` and `<Workout>` start elements.
 
-3. **Type filtering** — Checks the `type` attribute before inserting. Skips irrelevant record types (DietaryWater, BodyMass, etc.) without allocating.
+3. **Type filtering** — Checks the `type` attribute before inserting. Skips unsupported record types (such as `EnvironmentalAudioExposure` or `HandwashingEvent`) without allocating.
 
-4. **Zip streaming** — Opens the zip, finds `export.xml`, and streams directly from the zip reader. No extraction to disk needed.
+4. **Zip streaming** — Opens the zip, identifies the HealthKit XML entry by sniffing its content for `<HealthData ` (so localized filenames like `导出.xml` work without renaming), and streams directly from the zip reader. No extraction to disk needed.
 
 ## Batch inserts
 

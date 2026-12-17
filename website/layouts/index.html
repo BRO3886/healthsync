@@ -54,7 +54,7 @@
 
 <span class="t-prompt">$</span> <span class="t-cmd">healthsync</span> <span class="t-arg">skills install</span> <span class="t-comment"># teach your AI agent to query health data</span>
 <span class="t-success">✓</span> <span class="t-arg">Installed to</span> <span class="t-path">~/.claude/skills/healthsync/</span>
-  <span class="t-dim">Files:</span> <span class="t-string">healthsync.md</span><span class="t-dim">,</span> <span class="t-string">.healthsync-version</span></code></pre>
+  <span class="t-dim">Files:</span> <span class="t-string">SKILL.md</span><span class="t-dim">,</span> <span class="t-string">references/schema.md</span><span class="t-dim">,</span> <span class="t-string">.healthsync-version</span></code></pre>
     </div>
 
     {{/* ── Agent section ── */}}
@@ -149,7 +149,7 @@ healthsync query steps --from 2024-01-01 --format json</code></pre>
           <tr><td>Parser</td><td>Streaming XML with DTD stripping via <code>io.Pipe</code>. Handles 500k+ records in ~30s.</td></tr>
           <tr><td>Storage</td><td>Pure Go SQLite. WAL mode, batch inserts (1000/tx), <code>UNIQUE</code> constraints for dedup.</td></tr>
           <tr><td>Server</td><td>Chi router. <code>POST /api/upload</code> returns <code>202</code>, parses async, poll <code>GET /api/upload/status</code>.</td></tr>
-          <tr><td>CLI</td><td>Cobra. <code>parse</code>, <code>query</code>, <code>server</code>, <code>skills</code> subcommands. <code>--db</code>, <code>--format</code>, <code>--from/--to</code> flags.</td></tr>
+          <tr><td>CLI</td><td>Cobra. <code>parse</code>, <code>query</code>, <code>db</code>, <code>server</code>, <code>skills</code> subcommands. <code>--db</code>, <code>--format</code>, <code>--total</code>, <code>--from/--to</code> flags.</td></tr>
           <tr><td>Skills</td><td><code>go:embed</code>. Writes schema + query docs to <code>~/.claude/skills/</code> for agent pickup.</td></tr>
         </tbody>
       </table>

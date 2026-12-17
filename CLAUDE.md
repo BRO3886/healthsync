@@ -5,7 +5,7 @@ CLI + HTTP server for syncing Apple Health export data into a local SQLite datab
 
 ## Architecture
 ```
-cmd/           — Cobra CLI commands (parse, query, server, skills, version)
+cmd/           — Cobra CLI commands (parse, query, db, server, skills, version)
   skills/      — embedded skill files (go:embed source)
     healthsync/  — skill prompt + version file for agents
   skills_embed.go — package cmd; //go:embed skills/healthsync
@@ -14,6 +14,7 @@ internal/
   storage/     — SQLite schema, batch inserts, query helpers
   server/      — Chi HTTP server with async upload
   skills/      — generic Install/Uninstall/DetectAgents logic
+  update/      — background update check (GitHub releases, 24h cache)
 scripts/       — install.sh (served at healthsync.sidv.dev/install)
 website/       — Hugo site (custom theme, no npm)
   static/install — copy of scripts/install.sh, served at /install
@@ -78,17 +79,18 @@ go test ./... -coverprofile=coverage.out && go tool cover -func=coverage.out
 - Copied verbatim to `website/static/install` (Hugo serves it at `/install`, no extension)
 - Install: `curl -fsSL https://healthsync.sidv.dev/install | bash`
 - Pattern: pre-flight OS/arch check → resolve latest GitHub release → download tar.gz → extract → install to `/usr/local/bin` (sudo if needed)
-- No agent skill prompt in install script itself — skills are installed via `healthsync skills install`
+- Prompts (Y/n via `/dev/tty`) to install the agent skill (`healthsync skills install`) after installing the binary
 
 ## Skills Command (v0.3.0+)
-- `healthsync skills install/uninstall/status` — installs agent skill prompt into `~/.claude/skills/healthsync/` (claude) or `~/.agents/skills/healthsync/` (codex)
-- `--agent claude|codex|all` flag; interactive `huh.MultiSelect` when TTY; auto-detect when non-TTY
+- `healthsync skills install/uninstall/status` — installs agent skill prompt into `~/.claude/skills/healthsync/` (claude), `~/.agents/skills/healthsync/` (codex), or `~/.openclaw/skills/healthsync/` (openclaw)
+- `--agent claude|codex|openclaw|all` flag; interactive `huh.MultiSelect` when TTY; auto-detect when non-TTY
 - Skills files embedded via `//go:embed skills/healthsync` in `cmd/skills_embed.go`
 - **go:embed path constraint**: paths are relative to source file, no `..` — skills must live under `cmd/` (not root) because root is `package main`
 - Version tracking via `.healthsync-version` file inside each installed skill dir
 - Tests use `testing/fstest.MapFS` as fake embedded FS (no real files needed)
 
 ## Latest Release
+- v0.5.4 — build releases with Go 1.26.10
 - v0.5.3 — `sleep --total` grouped by session instead of a fixed hour boundary (#17): a night running past 6 AM was split across two dates, fabricating hours for unworn nights and undercounting real ones. Adds `naps`, `onset`, `wake` columns; omits nights with no data
 - v0.5.2 — date parsing fixes
 - v0.5.1 — strip tz offsets from stored timestamps, `sleep --total` with 6h night shift, localized zip support (Chinese etc. via content sniffing)
@@ -118,5 +120,6 @@ Live submission only works once the key file is deployed to Cloudflare Pages. Ru
 
 ## Conventions
 - Conventional commits
+- Docs stay in sync with code: any non-test code change must update the relevant docs in the same PR (see `.claude/rules/docs-sync.md`). Enforced by `scripts/check-docs.sh` via `.githooks/pre-push` (`make setup-hooks`), `.github/workflows/docs-check.yml`, and `.claude/settings.json`. Use `[skip-docs]` in commit/PR text (or the `skip-docs-check` PR label) for strictly internal changes.
 - No mocks — tests use real temp SQLite databases
 - Be proactive, not reactive — when given a task, just do it; don't ask for approval before starting

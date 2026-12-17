@@ -95,8 +95,13 @@ healthsync query steps --from 2024-01-01 --to 2024-06-30
 # Workouts as JSON
 healthsync query workouts --format json
 
-# All available tables
-# heart-rate, steps, spo2, vo2max, sleep, workouts
+# Inspect what's in your database
+healthsync db info
+
+# Nightly sleep totals (session-grouped)
+healthsync query sleep --total --from 2024-01-01
+
+# 40+ tables supported — see CLI Reference or Supported Metrics for the full list
 ```
 
 ## Override database path

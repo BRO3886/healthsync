@@ -1,4 +1,4 @@
-.PHONY: build install test coverage clean tidy lint website website-dev indexnow release
+.PHONY: build install test coverage clean tidy lint website website-dev indexnow setup-hooks release
 
 BINARY  := healthsync
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo "dev")
@@ -59,6 +59,10 @@ website-dev: ## Start Hugo dev server
 
 indexnow: ## Submit live sitemap URLs to IndexNow (run after deploying content changes)
 	sh scripts/indexnow.sh
+
+setup-hooks: ## Configure git to use tracked hooks in .githooks/
+	@git config core.hooksPath .githooks
+	@echo "Configured git hooks path to .githooks"
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-15s\033[0m %s\n", $$1, $$2}'
