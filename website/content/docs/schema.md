@@ -319,9 +319,18 @@ This format is compatible with SQLite's `date()`, `julianday()`, and other date 
 
 ### Daily step totals
 
+Prefer `healthsync query steps --total` — raw `SUM(value)` can double-count when both iPhone and Apple Watch record the same walk (`--total` deduplicates by source priority: Watch > iPhone > other):
+
+```bash
+healthsync query steps --total --from 2024-01-01
+```
+
+If querying a single source directly in SQL:
+
 ```sql
 SELECT date(start_date) as day, ROUND(SUM(value)) as total_steps
 FROM steps
+WHERE source_name LIKE '%Watch%'
 GROUP BY day
 ORDER BY day DESC
 LIMIT 7;
@@ -342,19 +351,23 @@ LIMIT 30;
 
 ### Sleep duration per night
 
-Use `healthsync query sleep --total` for nightly sleep totals via the CLI, or query directly:
+Always use `healthsync query sleep --total` for nightly totals:
 
-```sql
-SELECT date(start_date, '-6 hours') as night,
-  ROUND(SUM((julianday(end_date) - julianday(start_date)) * 24), 1) as hours
-FROM sleep
-WHERE value LIKE '%Asleep%'
-GROUP BY night
-ORDER BY night DESC
-LIMIT 14;
+```bash
+healthsync query sleep --total --from 2024-01-01
 ```
 
-The `-6 hours` shift ensures that pre-midnight sleep sessions (e.g. starting at 23:00) are grouped with the same night as post-midnight sessions.
+`sleep --total` clusters `Asleep` segments into sessions (breaking on gaps > 2h) rather than using a fixed clock boundary — fixed-hour SQL grouping (such as `date(start_date, '-6 hours')`) splits nights that run past the cutoff across two dates. It returns `night`, `hours`, `naps` (daytime sleep kept separate from `hours`), `onset`, and `wake`, and omits nights where no data was recorded.
+
+To inspect raw sleep segments directly in SQL:
+
+```sql
+SELECT source_name, start_date, end_date, value
+FROM sleep
+WHERE start_date >= '2024-01-01' AND value LIKE '%Asleep%'
+ORDER BY start_date DESC
+LIMIT 50;
+```
 
 ### Workout summary by type
 

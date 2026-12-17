@@ -50,7 +50,7 @@ The skill is automatically detected and loaded by the agent on the next session 
 
 The installed skill includes:
 
-- **Database schema** — table definitions for all 6 metrics (heart rate, steps, SpO2, VO2 Max, sleep, workouts)
+- **Database schema** — table definitions for all 40+ supported metrics (43 tables across cardiac, activity, body, mobility, running, sleep, and workouts)
 - **CLI reference** — all `healthsync query` flags and available tables
 - **SQL query examples** — daily step totals, heart rate averages, sleep duration, workout summaries, VO2 Max trends
 - **Date format** — how Apple Health timestamps are stored (for correct `--from/--to` filtering)

@@ -69,8 +69,18 @@ Use `--total` with `steps`, `active-energy`, `basal-energy`, or `sleep` for dedu
 ```bash
 healthsync query steps --total --from 2024-01-01
 healthsync query active-energy --total --from 2024-01-01
-healthsync query sleep --total --from 2024-01-01   # nightly sleep duration, hours
+healthsync query sleep --total --from 2024-01-01   # session-grouped nightly totals (night, hours, naps, onset, wake)
 ```
+
+`sleep --total` clusters segments into sleep sessions (no fixed clock cutoff), separates daytime naps into a `naps` column, and omits nights with no recorded data.
+
+### Database stats
+
+```bash
+healthsync db info
+```
+
+Shows the database path, file size, total row count, and per-table row counts with each table's latest record date.
 
 ### AI agent skills
 
@@ -180,7 +190,7 @@ curl "http://localhost:8080/api/health/heart-rate?limit=5"
 
 | Table | Apple Health Type | Notes |
 |-------|-------------------|-------|
-| `sleep` | `HKCategoryTypeIdentifierSleepAnalysis` | Sleep stages (no unit) |
+| `sleep` | `HKCategoryTypeIdentifierSleepAnalysis` | Sleep stages (no unit); `--total` supported |
 | `mindful_sessions` | `HKCategoryTypeIdentifierMindfulSession` | Category (no unit) |
 | `stand_hours` | `HKCategoryTypeIdentifierAppleStandHour` | Category (no unit) |
 | `wrist_temperature` | `HKQuantityTypeIdentifierAppleSleepingWristTemperature` | °C deviation |

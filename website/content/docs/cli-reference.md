@@ -126,7 +126,7 @@ healthsync query steps --total --from 2024-01-01
 # Deduplicated daily active energy totals
 healthsync query active-energy --total --from 2024-01-01
 
-# Nightly sleep duration totals
+# Nightly sleep duration totals (session-grouped: night, hours, naps, onset, wake)
 healthsync query sleep --total --from 2024-01-01
 
 # Blood pressure history
@@ -134,6 +134,38 @@ healthsync query blood-pressure --from 2024-01-01 --format json
 
 # Body weight trend
 healthsync query body-mass --limit 30
+```
+
+**`sleep --total` columns:**
+
+`sleep --total` clusters `Asleep` segments into sessions (breaking on gaps > 2h) rather than slicing on a fixed clock hour, so nights that run past 6 AM are never split across two dates. Overlapping segments are merged, daytime naps (daytime onset and under 4h) are reported separately in `naps`, and nights with no recorded data are omitted rather than shown as zero.
+
+| Column | Description |
+|--------|-------------|
+| `night` | Date the night began (a session starting at 02:00 on the 5th belongs to the 4th) |
+| `hours` | Night sleep duration in hours (Asleep stages only; excludes InBed and Awake) |
+| `naps` | Daytime sleep duration in hours, attributed to the preceding night (never folded into `hours`) |
+| `onset` | Session start timestamp |
+| `wake` | Session end timestamp |
+
+---
+
+## `healthsync db info`
+
+Show database statistics: file path, size, total row count, and per-table row counts with the latest record date in each table.
+
+```bash
+healthsync db info [flags]
+```
+
+| Flag | Description | Default |
+|------|-------------|---------|
+| `--db` | Path to SQLite database | `~/.healthsync/healthsync.db` |
+
+**Example:**
+
+```bash
+healthsync db info
 ```
 
 ---

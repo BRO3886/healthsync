@@ -100,7 +100,7 @@ Query health data as JSON.
 
 | Parameter | Description |
 |-----------|-------------|
-| `table` | One of: `heart-rate`, `steps`, `spo2`, `vo2max`, `sleep`, `workouts` |
+| `table` | Any supported CLI metric name (40+ tables — e.g. `heart-rate`, `steps`, `hrv`, `blood-pressure`, `spo2`, `vo2max`, `sleep`, `workouts`; see [CLI Reference](/docs/cli-reference/)) |
 
 **Query parameters:**
 

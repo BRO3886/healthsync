@@ -12,7 +12,11 @@ compatibility: Requires healthsync binary. Database at ~/.healthsync/healthsync.
 ## Installing healthsync
 
 ```bash
-# macOS and Linux (recommended)
+# Homebrew (recommended on macOS)
+brew tap BRO3886/tap
+brew install healthsync
+
+# Or install script (macOS and Linux)
 curl -fsSL https://healthsync.sidv.dev/install | bash
 
 # Or via Go
@@ -191,6 +195,15 @@ sqlite3 ~/.healthsync/healthsync.db "SELECT strftime('%Y-W%W', start_date) as we
 | `mindful-sessions` | `mindful_sessions` | Category; no unit column |
 | `stand-hours` | `stand_hours` | Category; no unit column |
 
+### `healthsync db info`
+
+Show database path, file size, total row count, and per-table row counts with the latest record date in each table. Read-only and safe to run when checking what data is populated.
+
+```bash
+healthsync db info
+healthsync db info --db ./custom.db
+```
+
 ### `healthsync parse <file>`
 
 Parse an Apple Health export into the database. (Informational — do not run unless the user asks.)
@@ -362,13 +375,13 @@ ORDER BY day DESC LIMIT 30;
 healthsync query sleep --total --from 2024-01-01
 ```
 
-Or via SQL:
+Always use `healthsync query sleep --total` rather than writing a `GROUP BY date(start_date, ...)` SQL query (see **Gotchas** above — fixed-hour cutoffs split nights that run past that hour). If you need to inspect raw segments for a specific night, query the raw rows around that date and inspect sessions directly:
+
 ```sql
-SELECT date(start_date, '-6 hours') as night,
-  ROUND(SUM((julianday(end_date) - julianday(start_date)) * 24), 1) as hours
+SELECT source_name, start_date, end_date, value
 FROM sleep
-WHERE value LIKE '%Asleep%'
-GROUP BY night ORDER BY night DESC LIMIT 14;
+WHERE start_date >= '2024-01-01' AND value LIKE '%Asleep%'
+ORDER BY start_date;
 ```
 
 ### Average heart rate per day
