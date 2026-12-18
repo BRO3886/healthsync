@@ -12,6 +12,26 @@
   });
 })();
 
+// Copy buttons
+(function () {
+  document.querySelectorAll(".copy-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var target = document.getElementById(btn.getAttribute("data-copy"));
+      if (!target) return;
+
+      navigator.clipboard.writeText(target.textContent.trim()).then(function () {
+        var original = btn.textContent;
+        btn.textContent = "Copied";
+        btn.classList.add("copied");
+        window.setTimeout(function () {
+          btn.textContent = original;
+          btn.classList.remove("copied");
+        }, 1500);
+      });
+    });
+  });
+})();
+
 // Mobile menu toggle + close on outside click
 // On docs pages: toggles #sidebar; on all other pages: toggles #nav-mobile-menu
 (function () {
