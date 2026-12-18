@@ -42,7 +42,7 @@
         <span class="terminal-title">zsh — 80×24</span>
       </div>
       <pre class="home-code"><code><span class="t-prompt">$</span> <span class="t-cmd">curl</span> <span class="t-flag">-fsSL</span> <span class="t-url">https://healthsync.sidv.dev/install</span> | <span class="t-cmd">bash</span>
-<span class="t-success">✓</span> <span class="t-arg">healthsync v0.3.0 installed to</span> <span class="t-path">/usr/local/bin/healthsync</span>
+<span class="t-success">✓</span> <span class="t-arg">healthsync v0.5.4 installed to</span> <span class="t-path">/usr/local/bin/healthsync</span>
 
 <span class="t-prompt">$</span> <span class="t-cmd">healthsync</span> <span class="t-arg">parse</span> <span class="t-path">export.zip</span>
   <span class="t-spinner">⣾</span> <span class="t-num">540,110</span> <span class="t-dim">records ·</span> <span class="t-num">1,011</span> <span class="t-dim">workouts ·</span> <span class="t-num">18,432</span><span class="t-dim">/s · 30s</span>
@@ -170,6 +170,20 @@ healthsync query steps --from 2024-01-01 --format json</code></pre>
         <div><dt>Server</dt><dd>Chi router. <code>POST /api/upload</code> returns <code>202</code>, parses async, poll <code>GET /api/upload/status</code>.</dd></div>
         <div><dt>CLI</dt><dd>Cobra. <code>parse</code>, <code>query</code>, <code>db</code>, <code>server</code>, <code>skills</code> subcommands. <code>--db</code>, <code>--format</code>, <code>--total</code>, <code>--from/--to</code> flags.</dd></div>
         <div><dt>Skills</dt><dd><code>go:embed</code>. Writes schema and query docs to <code>~/.claude/skills/</code> for agent pickup.</dd></div>
+      </dl>
+    </div>
+
+    {{/* ── FAQ ── */}}
+    <div class="home-section" id="faq">
+      <h2>Frequently asked questions</h2>
+      <dl class="spec-list">
+        <div><dt>What is healthsync?</dt><dd>healthsync parses an Apple Health export into a local SQLite database. You can query it with the CLI, serve it over HTTP, or let an AI coding agent query it for you. Your data stays on-device.</dd></div>
+        <div><dt>How do I install healthsync?</dt><dd>Install with Homebrew: <code>brew tap BRO3886/tap &amp;&amp; brew install healthsync</code>. You can also run <code>curl -fsSL https://healthsync.sidv.dev/install | bash</code>, use <code>go install github.com/BRO3886/healthsync@latest</code>, or download a release binary from GitHub.</dd></div>
+        <div><dt>How do I export Apple Health data?</dt><dd>On iPhone, open Health, tap your profile, choose Export All Health Data, and save the resulting <code>export.zip</code>. Then run <code>healthsync parse export.zip</code>.</dd></div>
+        <div><dt>Where is my health data stored?</dt><dd>The SQLite database is stored at <code>~/.healthsync/healthsync.db</code> by default. Override the path with <code>--db</code>. healthsync runs locally and sends nothing to a remote service unless you start the HTTP server.</dd></div>
+        <div><dt>Which Apple Health metrics does healthsync support?</dt><dd>healthsync parses 40+ metrics, including heart rate, resting heart rate, HRV, blood pressure, SpO2, VO2 Max, steps, active and basal energy, body mass, sleep stages, workouts, mobility, and running metrics.</dd></div>
+        <div><dt>Can AI agents query my Apple Health data?</dt><dd>Yes. Run <code>healthsync skills install</code> to add the skill for Claude Code, Codex CLI, or OpenClaw. The agent can then answer questions such as average resting heart rate or sleep duration by running SQL and CLI queries against your local database.</dd></div>
+        <div><dt>Does healthsync work on macOS, Linux, and Windows?</dt><dd>Yes. Prebuilt binaries are available for macOS, Linux, and Windows on amd64 and arm64. It is written in pure Go with no CGO dependencies.</dd></div>
       </dl>
     </div>
 

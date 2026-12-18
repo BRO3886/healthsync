@@ -3,15 +3,28 @@ baseurl = "https://healthsync.sidv.dev/"
 disableHugoGeneratorInject = true
 enableEmoji = true
 enableRobotsTXT = true
+disableKinds = ["taxonomy", "term"]
 languageCode = "en-US"
 copyRight = "Copyright (c) 2026 Siddhartha Varma"
 
 [params]
   description = "Your Apple Health data, locally stored and queryable by AI agents. Parse exports into SQLite. 650+ downloads."
   author = "Siddhartha Varma"
+  authorUrl = "https://sidv.dev"
+  version = "0.5.4"
   twitterHandle = "@sidv_dev"
   ogImage = "/cover.png"
   githubRepo = "https://github.com/BRO3886/healthsync"
+  keywords = [
+    "Apple Health CLI",
+    "Apple Health export SQLite",
+    "healthsync",
+    "HealthKit XML parser",
+    "query Apple Health data",
+    "health data AI agent",
+    "SQLite health database",
+    "macOS health data"
+  ]
 
 [sitemap]
   changefreq = "monthly"

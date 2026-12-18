@@ -1,0 +1,32 @@
+# healthsync — Apple Health to SQLite for AI agents
+
+> healthsync parses an Apple Health export into a local SQLite database. Query it from the CLI, serve it over HTTP, or let an AI coding agent query your health data. Your data stays on-device.
+
+- Homepage: https://healthsync.sidv.dev/
+- GitHub: https://github.com/BRO3886/healthsync
+- Homebrew: brew tap BRO3886/tap && brew install healthsync
+- Install script: curl -fsSL https://healthsync.sidv.dev/install | bash
+- Go install: go install github.com/BRO3886/healthsync@latest
+- License: MIT
+- Author: Siddhartha Varma (https://sidv.dev)
+
+## Documentation
+
+- [Getting Started](https://healthsync.sidv.dev/docs/getting-started/): Install healthsync, export Apple Health data, parse it, and run first queries
+- [CLI Reference](https://healthsync.sidv.dev/docs/cli-reference/): All commands and flags, including parse, query, db, server, and skills
+- [Agent Skills](https://healthsync.sidv.dev/docs/agent-skills/): Install the skill for Claude Code, Codex CLI, and OpenClaw
+- [Server API](https://healthsync.sidv.dev/docs/server-api/): HTTP endpoints for upload, status, and JSON health queries
+- [Database Schema](https://healthsync.sidv.dev/docs/schema/): SQLite tables and example queries
+- [Supported Metrics](https://healthsync.sidv.dev/docs/metrics/): Apple Health metrics parsed into SQLite
+- [Design](https://healthsync.sidv.dev/docs/design/): Architecture and design decisions
+- [Full documentation dump](https://healthsync.sidv.dev/llms-full.txt): Complete docs content as one Markdown file
+
+## Common questions
+
+- What is healthsync? healthsync is a Go CLI that parses an Apple Health export (zip or XML) into a local SQLite database. It supports 40+ metrics, JSON/CSV/table output, an HTTP server, and an embedded AI agent skill.
+- How do I install healthsync? Run `brew tap BRO3886/tap && brew install healthsync`, or `curl -fsSL https://healthsync.sidv.dev/install | bash`, or `go install github.com/BRO3886/healthsync@latest`.
+- How do I export Apple Health data? On iPhone, open Health, tap your profile, choose Export All Health Data, and save `export.zip`. Then run `healthsync parse export.zip`.
+- Where is my data stored? The database is at `~/.healthsync/healthsync.db` by default; override it with `--db`. healthsync runs locally and sends nothing to a remote service unless you start the HTTP server.
+- Which metrics are supported? 40+ metrics including heart rate, resting heart rate, HRV, blood pressure, SpO2, VO2 Max, steps, active and basal energy, body mass, sleep stages, workouts, mobility, and running metrics.
+- Can AI agents query my health data? Yes. Run `healthsync skills install` to add the skill for Claude Code, Codex CLI, or OpenClaw. The agent can then answer questions about your health data using local SQL and CLI queries.
+- Does healthsync work on macOS, Linux, and Windows? Yes. Prebuilt binaries are available for all three platforms on amd64 and arm64, with no CGO dependencies.

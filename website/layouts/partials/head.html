@@ -4,10 +4,15 @@
 <title>{{ if .IsHome }}{{ .Site.Title }} — Apple Health to SQLite for AI agents{{ else }}{{ .Title }} — {{ .Site.Title }}{{ end }}</title>
 <meta name="description" content="{{ .Description | default .Site.Params.description }}">
 <meta name="author" content="{{ .Site.Params.author }}">
-<meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
+{{ if eq .Kind "404" }}<meta name="robots" content="noindex">{{ else }}<meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">{{ end }}
+{{ with .Site.Params.keywords }}<meta name="keywords" content="{{ delimit . ", " }}">{{ end }}
 
 {{/* ── Canonical ── */}}
-<link rel="canonical" href="{{ .Permalink }}">
+{{ if ne .Kind "404" }}<link rel="canonical" href="{{ .Permalink }}">{{ end }}
+
+{{/* ── LLM crawler discovery ── */}}
+<link rel="alternate" type="text/plain" href="{{ "llms.txt" | absURL }}" title="LLM-friendly documentation index">
+<link rel="alternate" type="text/plain" href="{{ "llms-full.txt" | absURL }}" title="Full LLM-friendly documentation">
 
 {{/* ── Open Graph ── */}}
 <meta property="og:type" content="{{ if .IsHome }}website{{ else }}article{{ end }}">
@@ -37,9 +42,12 @@
     {
       "@type": "SoftwareApplication",
       "name": "healthsync",
+      "alternateName": "healthsync CLI",
       "description": "{{ .Site.Params.description }}",
       "url": "{{ .Site.BaseURL }}",
+      "image": "{{ .Site.BaseURL | strings.TrimSuffix "/" }}{{ .Site.Params.ogImage }}",
       "applicationCategory": "DeveloperApplication",
+      "applicationSubCategory": "Command Line Tool",
       "operatingSystem": "macOS, Linux, Windows",
       "offers": {
         "@type": "Offer",
@@ -48,20 +56,109 @@
       },
       "author": {
         "@type": "Person",
-        "name": "{{ .Site.Params.author }}"
+        "name": "{{ .Site.Params.author }}",
+        "url": "{{ .Site.Params.authorUrl }}"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "healthsync",
+        "url": "{{ .Site.BaseURL }}"
       },
       "downloadUrl": "{{ .Site.Params.githubRepo }}/releases/latest",
       "codeRepository": "{{ .Site.Params.githubRepo }}",
+      "sameAs": [
+        "{{ .Site.Params.githubRepo }}"
+      ],
       "programmingLanguage": "Go",
-      "softwareVersion": "0.5.0",
+      "softwareVersion": "{{ .Site.Params.version }}",
+      "isAccessibleForFree": true,
       "license": "https://opensource.org/licenses/MIT",
-      "keywords": "apple health, sqlite, cli, health data, ai agent, health export, go, golang"
+      "keywords": "{{ delimit .Site.Params.keywords ", " }}",
+      "featureList": [
+        "Streaming XML parser for 950MB+ Apple Health exports",
+        "Local SQLite database with WAL mode and deduplication",
+        "40+ Apple Health metrics across cardiac, activity, body, sleep, and running data",
+        "Table, JSON, and CSV output formats",
+        "HTTP server with async upload and JSON query endpoints",
+        "AI agent skill for Claude Code, Codex CLI, and OpenClaw",
+        "Single binary with no CGO dependencies"
+      ]
     },
     {
       "@type": "WebSite",
       "url": "{{ .Site.BaseURL }}",
       "name": "{{ .Site.Title }}",
-      "description": "{{ .Site.Params.description }}"
+      "description": "{{ .Site.Params.description }}",
+      "inLanguage": "en-US",
+      "publisher": {
+        "@type": "Organization",
+        "name": "healthsync",
+        "url": "{{ .Site.BaseURL }}"
+      }
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "What is healthsync?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "healthsync parses an Apple Health export into a local SQLite database. You can query it with the CLI, serve it over HTTP, or let an AI coding agent query it for you. Your data stays on-device."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I install healthsync?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Install with Homebrew: brew tap BRO3886/tap && brew install healthsync. You can also run curl -fsSL https://healthsync.sidv.dev/install | bash, use go install github.com/BRO3886/healthsync@latest, or download a release binary from GitHub."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I export Apple Health data?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "On iPhone, open Health, tap your profile, choose Export All Health Data, and save the resulting export.zip. Then run healthsync parse export.zip."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Where is my health data stored?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The SQLite database is stored at ~/.healthsync/healthsync.db by default. Override the path with --db. healthsync runs locally and sends nothing to a remote service unless you start the HTTP server."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Which Apple Health metrics does healthsync support?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "healthsync parses 40+ metrics, including heart rate, resting heart rate, HRV, blood pressure, SpO2, VO2 Max, steps, active and basal energy, body mass, sleep stages, workouts, mobility, and running metrics."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can AI agents query my Apple Health data?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Run healthsync skills install to add the skill for Claude Code, Codex CLI, or OpenClaw. The agent can then answer questions such as average resting heart rate or sleep duration by running SQL and CLI queries against your local database."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does healthsync work on macOS, Linux, and Windows?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Prebuilt binaries are available for macOS, Linux, and Windows on amd64 and arm64. It is written in pure Go with no CGO dependencies."
+      }
     }
   ]
 }
@@ -76,12 +173,24 @@
       "headline": "{{ .Title }}",
       "description": "{{ .Description | default .Site.Params.description }}",
       "url": "{{ .Permalink }}",
+      "image": "{{ .Site.BaseURL | strings.TrimSuffix "/" }}{{ .Site.Params.ogImage }}",
+      "inLanguage": "en-US",
       "author": {
         "@type": "Person",
-        "name": "{{ .Site.Params.author }}"
+        "name": "{{ .Site.Params.author }}",
+        "url": "{{ .Site.Params.authorUrl }}"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "healthsync",
+        "url": "{{ .Site.BaseURL }}"
       },
       "datePublished": "{{ .Date.Format "2006-01-02" }}",
       "dateModified": "{{ .Lastmod.Format "2006-01-02" }}",
+      "mainEntityOfPage": {
+        "@type": "WebPage",
+        "@id": "{{ .Permalink }}"
+      },
       "isPartOf": {
         "@type": "WebSite",
         "url": "{{ .Site.BaseURL }}",
