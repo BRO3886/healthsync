@@ -5,11 +5,18 @@
     {{/* ── Hero ── */}}
     <div class="home-hero">
       <h1>healthsync</h1>
-      <p class="home-desc">Your Apple Health data, locally stored and queryable by AI agents. Parse exports into SQLite. Query from the CLI, or let your coding agent ask the questions. 650+ downloads.</p>
+      <p class="home-desc">Parse an Apple Health export into a local SQLite database. Query it from the CLI, serve it over HTTP, or let your coding agent ask questions.</p>
       <div class="home-links">
         <a href="/docs/getting-started/">Get Started</a>
         <a href="https://github.com/BRO3886/healthsync">GitHub</a>
       </div>
+      <p class="home-meta">
+        <strong>650+ downloads</strong>
+        <span class="home-meta-sep" aria-hidden="true"></span>
+        <span>MIT license</span>
+        <span class="home-meta-sep" aria-hidden="true"></span>
+        <span>No CGO</span>
+      </p>
       <div class="home-metrics">
         <span class="metric-badge"><span class="badge-dot badge-dot-heart"></span>Heart Rate</span>
         <span class="metric-badge"><span class="badge-dot badge-dot-steps"></span>Steps</span>
@@ -22,7 +29,7 @@
         <a href="https://peerlist.io/siddhartha/project/healthsync" target="_blank" rel="noreferrer">
           <picture>
             <source media="(prefers-color-scheme: dark)" srcset="https://peerlist.io/api/v1/projects/embed/PRJH6A7ANQ66696LJ3GA99EDRPMJ6B?showUpvote=false&theme=dark">
-            <img src="https://peerlist.io/api/v1/projects/embed/PRJH6A7ANQ66696LJ3GA99EDRPMJ6B?showUpvote=false&theme=light" alt="healthsync on Peerlist" style="height:54px;width:auto;display:block;">
+            <img src="https://peerlist.io/api/v1/projects/embed/PRJH6A7ANQ66696LJ3GA99EDRPMJ6B?showUpvote=false&theme=light" alt="healthsync on Peerlist" width="245" height="72">
           </picture>
         </a>
       </div>
@@ -59,15 +66,15 @@
 
     {{/* ── Agent section ── */}}
     <div class="home-section">
-      <h2>Built for AI agents</h2>
-      <p>Run <code>healthsync skills install</code> to give your AI coding agent the schema, CLI reference, and SQL examples it needs to answer questions about your health data directly in conversation.</p>
+      <h2>Query it from an agent</h2>
+      <p>Run <code>healthsync skills install</code> to give your coding agent the schema, CLI reference, and SQL examples. Then ask health questions in plain language.</p>
       <ul class="agent-questions">
         <li>"What was my average resting heart rate last month?"</li>
         <li>"How many hours did I sleep on average this week?"</li>
         <li>"Show me my VO2 Max trend over the past year."</li>
         <li>"Which workout type burns the most calories for me?"</li>
       </ul>
-      <p>The skill installs to <code>~/.claude/skills/healthsync/</code> and is picked up automatically by Claude Code and compatible agents on next session start.</p>
+      <p>The skill installs to <code>~/.claude/skills/healthsync/</code>. Claude Code and compatible agents pick it up on the next session.</p>
     </div>
 
     {{/* ── What it does ── */}}
@@ -78,7 +85,7 @@
         <li><strong>Local SQLite</strong> Stored at <code>~/.healthsync/healthsync.db</code>, WAL mode, auto-deduplication.</li>
         <li><strong>40+ metrics</strong> Cardiac, activity, body, sleep, mobility, running, blood pressure, workouts, and more.</li>
         <li><strong>Flexible output</strong> Table, JSON, or CSV. Date range filters with <code>--from</code> / <code>--to</code>.</li>
-        <li><strong>HTTP server</strong> Async upload via <code>POST /api/upload</code> — <code>202 Accepted</code> with progress polling. Works over Tailscale.</li>
+        <li><strong>HTTP server</strong> Async upload with <code>POST /api/upload</code>. Returns <code>202 Accepted</code> with progress polling. Works over Tailscale.</li>
         <li><strong>Zero dependencies</strong> Single binary, no CGO, pure Go SQLite via <a href="https://pkg.go.dev/modernc.org/sqlite">modernc.org/sqlite</a>.</li>
       </ul>
     </div>
@@ -86,23 +93,37 @@
     {{/* ── Install ── */}}
     <div class="home-section">
       <h2>Install</h2>
-      <div class="install-block">
-        <span class="install-block-label">Homebrew (recommended)</span>
-        <pre><code>brew tap BRO3886/tap
+      <div class="install-grid">
+        <div class="install-block">
+          <div class="install-block-head">
+            <span class="install-block-label">Homebrew (recommended)</span>
+            <button type="button" class="copy-btn" data-copy="install-brew" aria-label="Copy Homebrew install command">Copy</button>
+          </div>
+          <pre><code id="install-brew">brew tap BRO3886/tap
 brew install healthsync</code></pre>
-      </div>
-      <div class="install-block">
-        <span class="install-block-label">macOS / Linux</span>
-        <pre><code>curl -fsSL https://healthsync.sidv.dev/install | bash</code></pre>
-      </div>
-      <div class="install-block">
-        <span class="install-block-label">Go</span>
-        <pre><code>go install github.com/BRO3886/healthsync@latest</code></pre>
-      </div>
-      <div class="install-block">
-        <span class="install-block-label">Manual</span>
-        <pre><code>tar -xzf healthsync-darwin-arm64.tar.gz
+        </div>
+        <div class="install-block">
+          <div class="install-block-head">
+            <span class="install-block-label">macOS / Linux</span>
+            <button type="button" class="copy-btn" data-copy="install-curl" aria-label="Copy install script command">Copy</button>
+          </div>
+          <pre><code id="install-curl">curl -fsSL https://healthsync.sidv.dev/install | bash</code></pre>
+        </div>
+        <div class="install-block">
+          <div class="install-block-head">
+            <span class="install-block-label">Go</span>
+            <button type="button" class="copy-btn" data-copy="install-go" aria-label="Copy go install command">Copy</button>
+          </div>
+          <pre><code id="install-go">go install github.com/BRO3886/healthsync@latest</code></pre>
+        </div>
+        <div class="install-block">
+          <div class="install-block-head">
+            <span class="install-block-label">Manual</span>
+            <button type="button" class="copy-btn" data-copy="install-manual" aria-label="Copy manual install commands">Copy</button>
+          </div>
+          <pre><code id="install-manual">tar -xzf healthsync-darwin-arm64.tar.gz
 sudo mv healthsync /usr/local/bin/</code></pre>
+        </div>
       </div>
       <p class="install-note">Windows: download <code>healthsync-windows-amd64.zip</code> or <code>healthsync-windows-arm64.zip</code> from <a href="https://github.com/BRO3886/healthsync/releases/latest">GitHub Releases</a> and add the binary to your <code>PATH</code>.</p>
     </div>
@@ -143,16 +164,13 @@ healthsync query steps --from 2024-01-01 --format json</code></pre>
     {{/* ── How it works ── */}}
     <div class="home-section">
       <h2>How it works</h2>
-      <table>
-        <thead><tr><th></th><th></th></tr></thead>
-        <tbody>
-          <tr><td>Parser</td><td>Streaming XML with DTD stripping via <code>io.Pipe</code>. Handles 500k+ records in ~30s.</td></tr>
-          <tr><td>Storage</td><td>Pure Go SQLite. WAL mode, batch inserts (1000/tx), <code>UNIQUE</code> constraints for dedup.</td></tr>
-          <tr><td>Server</td><td>Chi router. <code>POST /api/upload</code> returns <code>202</code>, parses async, poll <code>GET /api/upload/status</code>.</td></tr>
-          <tr><td>CLI</td><td>Cobra. <code>parse</code>, <code>query</code>, <code>db</code>, <code>server</code>, <code>skills</code> subcommands. <code>--db</code>, <code>--format</code>, <code>--total</code>, <code>--from/--to</code> flags.</td></tr>
-          <tr><td>Skills</td><td><code>go:embed</code>. Writes schema + query docs to <code>~/.claude/skills/</code> for agent pickup.</td></tr>
-        </tbody>
-      </table>
+      <dl class="spec-list">
+        <div><dt>Parser</dt><dd>Streaming XML with DTD stripping via <code>io.Pipe</code>. Handles 500k+ records in ~30s.</dd></div>
+        <div><dt>Storage</dt><dd>Pure Go SQLite. WAL mode, batch inserts (1000/tx), <code>UNIQUE</code> constraints for dedup.</dd></div>
+        <div><dt>Server</dt><dd>Chi router. <code>POST /api/upload</code> returns <code>202</code>, parses async, poll <code>GET /api/upload/status</code>.</dd></div>
+        <div><dt>CLI</dt><dd>Cobra. <code>parse</code>, <code>query</code>, <code>db</code>, <code>server</code>, <code>skills</code> subcommands. <code>--db</code>, <code>--format</code>, <code>--total</code>, <code>--from/--to</code> flags.</dd></div>
+        <div><dt>Skills</dt><dd><code>go:embed</code>. Writes schema and query docs to <code>~/.claude/skills/</code> for agent pickup.</dd></div>
+      </dl>
     </div>
 
   </div>
