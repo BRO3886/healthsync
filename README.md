@@ -4,7 +4,7 @@ Parse Apple Health exports into a local SQLite database — queryable by AI agen
 
 The primary motivation is to make your Apple Health data accessible to AI coding agents. Run `healthsync skills install` to give Claude Code, Codex CLI, or OpenClaw the schema, CLI reference, and SQL examples it needs to answer questions about your health data in conversation.
 
-**Docs**: [healthsync.sidv.dev](https://healthsync.sidv.dev)
+**Docs**: [healthsync.sidv.dev](https://healthsync.sidv.dev) | **LLM docs**: [llms.txt](https://healthsync.sidv.dev/llms.txt) | [llms-full.txt](https://healthsync.sidv.dev/llms-full.txt)
 
 ## Install
 
@@ -217,6 +217,20 @@ curl "http://localhost:8080/api/health/heart-rate?limit=5"
 - **Agent skills** — embedded skill files (go:embed) installed via `healthsync skills install`
 
 Database is stored at `~/.healthsync/healthsync.db` by default (override with `--db`).
+
+## FAQ
+
+**What is healthsync?** healthsync parses an Apple Health export into a local SQLite database. Query it with the CLI, serve it over HTTP, or let an AI coding agent query it. Your health data stays on-device.
+
+**How do I install healthsync?** Run `brew tap BRO3886/tap && brew install healthsync`, or `curl -fsSL https://healthsync.sidv.dev/install | bash`, or `go install github.com/BRO3886/healthsync@latest`.
+
+**How do I export Apple Health data?** On iPhone, open Health, tap your profile, choose Export All Health Data, and save `export.zip`. Then run `healthsync parse export.zip`.
+
+**Where is the database stored?** By default at `~/.healthsync/healthsync.db`. Override the path with `--db`.
+
+**Can AI agents query my health data?** Yes. Run `healthsync skills install` to add the skill for Claude Code, Codex CLI, or OpenClaw. The agent can then answer questions like "What was my average resting heart rate last month?" using local SQL queries.
+
+**Does healthsync work on macOS, Linux, and Windows?** Yes. Prebuilt binaries exist for all three platforms on amd64 and arm64, with no CGO dependencies.
 
 ## License
 

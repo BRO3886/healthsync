@@ -3,6 +3,7 @@
   {{- partial "sidebar.html" . -}}
   <article class="docs-content">
     <h1>{{ .Title }}</h1>
+    {{ if not .Lastmod.IsZero }}<p class="docs-updated">Last updated {{ .Lastmod.Format "January 2, 2006" }}</p>{{ end }}
     {{ .Content }}
   </article>
   {{- partial "toc.html" . -}}

@@ -1,0 +1,1249 @@
+# healthsync — Apple Health to SQLite for AI agents
+
+healthsync parses an Apple Health export into a local SQLite database. Query it from the CLI, serve it over HTTP, or let an AI coding agent query your health data. Your data stays on-device.
+
+- GitHub: https://github.com/BRO3886/healthsync
+- Website: https://healthsync.sidv.dev/
+- Homebrew: brew tap BRO3886/tap && brew install healthsync
+- Install script: curl -fsSL https://healthsync.sidv.dev/install | bash
+- Go module: github.com/BRO3886/healthsync
+- License: MIT
+- Author: Siddhartha Varma (https://sidv.dev)
+- Platforms: macOS, Linux, Windows (amd64 and arm64), pure Go with no CGO
+
+
+
+
+## Installation
+
+### Homebrew
+
+```bash
+brew tap BRO3886/tap
+brew install healthsync
+```
+
+### Quick install
+
+```bash
+curl -fsSL https://healthsync.sidv.dev/install | bash
+```
+
+Downloads the latest release for your platform (macOS and Linux, arm64 and amd64) and installs to `/usr/local/bin`.
+
+### Manual download
+
+Download a pre-built binary for your platform from [GitHub Releases](https://github.com/BRO3886/healthsync/releases/latest):
+
+| Platform | Architecture | Download |
+|----------|-------------|---------|
+| macOS | Apple Silicon | `healthsync-darwin-arm64.tar.gz` |
+| macOS | Intel | `healthsync-darwin-amd64.tar.gz` |
+| Linux | ARM64 | `healthsync-linux-arm64.tar.gz` |
+| Linux | x86_64 | `healthsync-linux-amd64.tar.gz` |
+
+Extract and install:
+
+```bash
+tar -xzf healthsync-darwin-arm64.tar.gz
+sudo mv healthsync /usr/local/bin/
+```
+
+### With `go install`
+
+```bash
+go install github.com/BRO3886/healthsync@latest
+```
+
+### From source
+
+```bash
+git clone git@github.com:BRO3886/healthsync.git
+cd healthsync
+go build -o healthsync .
+```
+
+## Export your Apple Health data
+
+1. Open the **Health** app on your iPhone
+2. Tap your profile picture (top right)
+3. Scroll down and tap **Export All Health Data**
+4. Wait for the export to complete (can take a few minutes)
+5. Share the `export.zip` file to your Mac
+
+## Parse the export
+
+```bash
+healthsync parse export.zip
+```
+
+This will:
+- Find the HealthKit XML inside the zip by content, so exports from non-English devices (e.g. `导出.xml` on Chinese) work without renaming
+- Stream-parse ~500k+ records in constant memory
+- Store data in `~/.healthsync/healthsync.db`
+- Deduplicate on re-import (safe to run weekly)
+
+Use `-v` for verbose output with progress rate:
+
+```bash
+healthsync parse export.zip -v
+```
+
+## Query your data
+
+```bash
+# Recent heart rate
+healthsync query heart-rate --limit 10
+
+# Steps in a date range
+healthsync query steps --from 2024-01-01 --to 2024-06-30
+
+# Workouts as JSON
+healthsync query workouts --format json
+
+# Inspect what's in your database
+healthsync db info
+
+# Nightly sleep totals (session-grouped)
+healthsync query sleep --total --from 2024-01-01
+
+# 40+ tables supported — see CLI Reference or Supported Metrics for the full list
+```
+
+## Override database path
+
+All commands accept `--db` to use a custom database location:
+
+```bash
+healthsync parse export.zip --db ./my-health.db
+healthsync query heart-rate --db ./my-health.db
+```
+
+
+## `healthsync parse`
+
+Parse an Apple Health export file into the SQLite database.
+
+```bash
+healthsync parse <file.zip|export.xml> [flags]
+```
+
+| Flag | Short | Description | Default |
+|------|-------|-------------|---------|
+| `--verbose` | `-v` | Enable verbose logging with progress rate | `false` |
+| `--db` | | Path to SQLite database | `~/.healthsync/healthsync.db` |
+
+**Examples:**
+
+```bash
+# Parse a zip export
+healthsync parse export.zip
+
+# Parse raw XML
+healthsync parse export.xml
+
+# Verbose mode with custom DB
+healthsync parse export.zip -v --db ./test.db
+```
+
+**Behavior:**
+- Accepts `.zip` or raw `.xml`. Inside a zip, the HealthKit XML is identified by content (looking for `<HealthData`), so exports from any locale work — including non-English exports where the file is named e.g. `导出.xml`
+- Streams XML with constant memory (~10MB for 950MB files)
+- Uses `INSERT OR IGNORE` for deduplication — safe to re-run
+- Inserts in batches of 1000 rows per transaction
+
+---
+
+## `healthsync query`
+
+Query health data from the local database.
+
+```bash
+healthsync query <table> [flags]
+```
+
+| Flag | Description | Default |
+|------|-------------|---------|
+| `--from` | Filter records from this date (inclusive) | — |
+| `--to` | Filter records to this date (inclusive) | — |
+| `--limit` | Maximum records to return | `50` |
+| `--format` | Output format: `table`, `json`, `csv` | `table` |
+| `--total` | Deduplicated daily totals (`steps`, `active-energy`, `basal-energy`, `sleep`) | `false` |
+| `--db` | Path to SQLite database | `~/.healthsync/healthsync.db` |
+
+**Available tables:**
+
+| CLI Name | DB Table | Data |
+|----------|----------|------|
+| `heart-rate` | `heart_rate` | BPM |
+| `resting-heart-rate` | `resting_heart_rate` | Daily RHR |
+| `hrv` | `hrv` | HRV SDNN (ms) |
+| `heart-rate-recovery` | `heart_rate_recovery` | Post-exercise HR recovery |
+| `respiratory-rate` | `respiratory_rate` | Breaths/min |
+| `blood-pressure` | `blood_pressure` | Systolic + diastolic (mmHg) |
+| `steps` | `steps` | Step counts — `--total` supported |
+| `active-energy` | `active_energy` | Active kcal — `--total` supported |
+| `basal-energy` | `basal_energy` | Resting kcal — `--total` supported |
+| `exercise-time` | `exercise_time` | Exercise minutes |
+| `stand-time` | `stand_time` | Stand minutes |
+| `flights-climbed` | `flights_climbed` | Flights of stairs |
+| `distance-walking-running` | `distance_walking_running` | Walk/run distance |
+| `distance-cycling` | `distance_cycling` | Cycling distance |
+| `body-mass` | `body_mass` | Body weight |
+| `bmi` | `body_mass_index` | BMI |
+| `height` | `height` | Height |
+| `walking-speed` | `walking_speed` | m/s |
+| `walking-step-length` | `walking_step_length` | m |
+| `walking-asymmetry` | `walking_asymmetry` | % |
+| `walking-double-support` | `walking_double_support` | % |
+| `walking-steadiness` | `walking_steadiness` | Score |
+| `stair-ascent-speed` | `stair_ascent_speed` | ft/s |
+| `stair-descent-speed` | `stair_descent_speed` | ft/s |
+| `six-minute-walk` | `six_minute_walk` | m |
+| `running-speed` | `running_speed` | m/s |
+| `running-power` | `running_power` | W |
+| `running-stride-length` | `running_stride_length` | m |
+| `running-ground-contact-time` | `running_ground_contact_time` | ms |
+| `running-vertical-oscillation` | `running_vertical_oscillation` | cm |
+| `spo2` | `spo2` | Blood oxygen (0-1 fraction) |
+| `vo2max` | `vo2_max` | VO2 Max (mL/min·kg) |
+| `sleep` | `sleep` | Sleep stages — `--total` supported |
+| `workouts` | `workouts` | All workout types |
+| `wrist-temperature` | `wrist_temperature` | °C deviation |
+| `time-in-daylight` | `time_in_daylight` | Minutes |
+| `dietary-water` | `dietary_water` | mL/L |
+| `physical-effort` | `physical_effort` | MET |
+| `walking-heart-rate` | `walking_heart_rate` | BPM while walking |
+| `mindful-sessions` | `mindful_sessions` | Mindfulness sessions |
+| `stand-hours` | `stand_hours` | Stand hour achievements |
+
+**Examples:**
+
+```bash
+# Table output (default)
+healthsync query heart-rate --limit 10
+
+# JSON output
+healthsync query workouts --format json --limit 5
+
+# CSV with date range
+healthsync query steps --from 2024-01-01 --to 2024-12-31 --format csv
+
+# No limit (return all)
+healthsync query spo2 --limit 0
+
+# Deduplicated daily step totals
+healthsync query steps --total --from 2024-01-01
+
+# Deduplicated daily active energy totals
+healthsync query active-energy --total --from 2024-01-01
+
+# Nightly sleep duration totals (session-grouped: night, hours, naps, onset, wake)
+healthsync query sleep --total --from 2024-01-01
+
+# Blood pressure history
+healthsync query blood-pressure --from 2024-01-01 --format json
+
+# Body weight trend
+healthsync query body-mass --limit 30
+```
+
+**`sleep --total` columns:**
+
+`sleep --total` clusters `Asleep` segments into sessions (breaking on gaps > 2h) rather than slicing on a fixed clock hour, so nights that run past 6 AM are never split across two dates. Overlapping segments are merged, daytime naps (daytime onset and under 4h) are reported separately in `naps`, and nights with no recorded data are omitted rather than shown as zero.
+
+| Column | Description |
+|--------|-------------|
+| `night` | Date the night began (a session starting at 02:00 on the 5th belongs to the 4th) |
+| `hours` | Night sleep duration in hours (Asleep stages only; excludes InBed and Awake) |
+| `naps` | Daytime sleep duration in hours, attributed to the preceding night (never folded into `hours`) |
+| `onset` | Session start timestamp |
+| `wake` | Session end timestamp |
+
+---
+
+## `healthsync db info`
+
+Show database statistics: file path, size, total row count, and per-table row counts with the latest record date in each table.
+
+```bash
+healthsync db info [flags]
+```
+
+| Flag | Description | Default |
+|------|-------------|---------|
+| `--db` | Path to SQLite database | `~/.healthsync/healthsync.db` |
+
+**Example:**
+
+```bash
+healthsync db info
+```
+
+---
+
+## `healthsync server`
+
+Start an HTTP server for receiving health data uploads and serving queries.
+
+```bash
+healthsync server [flags]
+```
+
+| Flag | Description | Default |
+|------|-------------|---------|
+| `--port` | Port to listen on | `8080` |
+| `--host` | Host to bind to | `0.0.0.0` |
+| `--db` | Path to SQLite database | `~/.healthsync/healthsync.db` |
+
+**Examples:**
+
+```bash
+# Start with defaults
+healthsync server
+
+# Custom port and host
+healthsync server --port 9090 --host 127.0.0.1
+```
+
+See the [Server API](/docs/server-api/) page for endpoint documentation.
+
+---
+
+## `healthsync skills`
+
+Manage the healthsync AI agent skill — install, uninstall, or check status.
+
+```bash
+healthsync skills <subcommand> [flags]
+```
+
+The skill teaches AI coding agents (Claude Code, Codex CLI, OpenClaw, etc.) how to query your Apple Health data. It includes the database schema, CLI reference, and SQL query examples. Once installed, agents pick it up automatically on next session start.
+
+### `healthsync skills install`
+
+```bash
+healthsync skills install [--agent <target>]
+```
+
+| Flag | Description | Default |
+|------|-------------|---------|
+| `--agent` | Agent target: `claude`, `codex`, `openclaw`, or `all` | interactive picker |
+
+**Install destinations:**
+
+| Agent | Directory |
+|-------|-----------|
+| `claude` | `~/.claude/skills/healthsync/` |
+| `codex` | `~/.agents/skills/healthsync/` |
+| `openclaw` | `~/.openclaw/skills/healthsync/` |
+
+**Examples:**
+
+```bash
+# Interactive picker (detects installed agents)
+healthsync skills install
+
+# Install for Claude Code specifically
+healthsync skills install --agent claude
+
+# Install for all supported agents
+healthsync skills install --agent all
+```
+
+### `healthsync skills uninstall`
+
+```bash
+healthsync skills uninstall [--agent <target>]
+```
+
+Removes the skill directory for the selected agent(s).
+
+```bash
+healthsync skills uninstall --agent claude
+```
+
+### `healthsync skills status`
+
+```bash
+healthsync skills status
+```
+
+Shows whether the skill is installed for each supported agent, and whether the installed version matches the current binary.
+
+```
+healthsync skill (binary v0.5.0):
+  ✓ claude       ~/.claude/skills/healthsync/ (installed v0.5.0)
+  ✗ codex        ~/.agents/skills/healthsync/ (not installed)
+  ✗ OpenClaw     ~/.openclaw/skills/healthsync/ (not installed)
+```
+
+---
+
+## `healthsync version`
+
+Print version, commit hash, and build date.
+
+```bash
+healthsync version
+```
+
+```
+healthsync v0.3.0 (commit bc829bc, built 2026-02-25T10:00:00Z)
+```
+
+
+healthsync ships with an agent skill — a set of documentation files that teach AI coding agents how to query your Apple Health data. Once installed, your agent can answer health questions directly in conversation by running CLI commands or SQL queries against your local database.
+
+## Why this exists
+
+The primary motivation for building healthsync was agent-queryable health data. Apple Health has a great export, but the raw XML is unwieldy. healthsync bridges the gap: parse once, query forever — from the CLI, from SQL, or from a conversation with your AI agent.
+
+## Installing the skill
+
+```bash
+healthsync skills install
+```
+
+Running this command shows an interactive picker to select which agents to install for. Use `--agent` to skip the picker:
+
+```bash
+# Claude Code
+healthsync skills install --agent claude
+
+# Codex CLI
+healthsync skills install --agent codex
+
+# OpenClaw
+healthsync skills install --agent openclaw
+
+# All supported agents
+healthsync skills install --agent all
+```
+
+**Install destinations:**
+
+| Agent | Skill directory |
+|-------|----------------|
+| `claude` | `~/.claude/skills/healthsync/` |
+| `codex` | `~/.agents/skills/healthsync/` |
+| `openclaw` | `~/.openclaw/skills/healthsync/` |
+
+The skill is automatically detected and loaded by the agent on the next session start — no configuration needed.
+
+## What the skill teaches
+
+The installed skill includes:
+
+- **Database schema** — table definitions for all 40+ supported metrics (43 tables across cardiac, activity, body, mobility, running, sleep, and workouts)
+- **CLI reference** — all `healthsync query` flags and available tables
+- **SQL query examples** — daily step totals, heart rate averages, sleep duration, workout summaries, VO2 Max trends
+- **Date format** — how Apple Health timestamps are stored (for correct `--from/--to` filtering)
+
+## Example agent interactions
+
+Once the skill is installed, your agent can run commands like:
+
+```bash
+# Agent runs this to answer "what was my average heart rate last week?"
+healthsync query heart-rate --from 2026-02-18 --to 2026-02-25 --format json
+
+# Agent runs this to answer "how many steps did I take each day this month?"
+healthsync query steps --total --from 2026-02-01 --format json
+
+# Agent runs this to answer "show me my recent workouts"
+healthsync query workouts --limit 10 --format json
+```
+
+Or query the SQLite database directly for more complex analysis:
+
+```bash
+sqlite3 ~/.healthsync/healthsync.db "
+  SELECT date(start_date) as day, ROUND(AVG(value), 1) as avg_bpm
+  FROM heart_rate
+  WHERE start_date >= '2026-01-01'
+  GROUP BY day
+  ORDER BY day DESC
+  LIMIT 30
+"
+```
+
+## Checking status
+
+```bash
+healthsync skills status
+```
+
+```
+healthsync skill (binary v0.5.0):
+  ✓ claude       ~/.claude/skills/healthsync/ (installed v0.5.0)
+  ✗ codex        ~/.agents/skills/healthsync/ (not installed)
+  ✗ OpenClaw     ~/.openclaw/skills/healthsync/ (not installed)
+```
+
+The status command shows whether the installed version matches the current binary. If outdated, re-run `healthsync skills install` to update.
+
+## Uninstalling
+
+```bash
+healthsync skills uninstall --agent claude
+```
+
+This removes the skill directory. The agent will no longer have access to healthsync documentation on next session start.
+
+## HTTP server for remote agents
+
+If your agent runs on a different machine, you can expose health data over HTTP using `healthsync server`:
+
+```bash
+healthsync server --port 8080
+```
+
+The agent can then query via the HTTP API:
+
+```bash
+curl "http://localhost:8080/api/health/heart-rate?limit=10"
+curl "http://localhost:8080/api/health/steps?from=2026-01-01&format=json"
+```
+
+See the [Server API](/docs/server-api/) page for full endpoint documentation.
+
+
+Start the server with:
+
+```bash
+healthsync server --port 8080
+```
+
+## `POST /api/upload`
+
+Upload an Apple Health export file for parsing.
+
+- **Content-Type:** `multipart/form-data`
+- **Field:** `file` — the `.zip` or `.xml` file
+- **Max size:** 2GB
+
+**Response:** `202 Accepted`
+
+```json
+{
+  "status": "accepted",
+  "message": "file uploaded, parsing in background",
+  "poll": "/api/upload/status"
+}
+```
+
+Parsing runs asynchronously in the background. Poll `/api/upload/status` for progress.
+
+**Error responses:**
+
+| Code | Reason |
+|------|--------|
+| `400` | Missing file, unsupported extension |
+| `409` | A parse job is already running |
+
+**Example:**
+
+```bash
+curl -F "file=@export.zip" http://localhost:8080/api/upload
+```
+
+---
+
+## `GET /api/upload/status`
+
+Check the status of the current or most recent parse job.
+
+**Response:** `200 OK`
+
+```json
+{
+  "status": "running",
+  "running": true,
+  "records": 340000,
+  "workouts": 0,
+  "started_at": "2026-02-12T14:30:00+05:30",
+  "elapsed": "8.5s"
+}
+```
+
+**Status values:**
+
+| Status | Description |
+|--------|-------------|
+| `idle` | No parse has been run since server start |
+| `running` | Parse is in progress |
+| `completed` | Last parse finished successfully |
+| `failed` | Last parse encountered an error |
+
+When completed:
+
+```json
+{
+  "status": "completed",
+  "running": false,
+  "records": 540110,
+  "workouts": 1011,
+  "total_records": 540110,
+  "total_workouts": 1011,
+  "started_at": "2026-02-12T14:30:00+05:30",
+  "elapsed": "30.6s"
+}
+```
+
+---
+
+## `GET /api/health/{table}`
+
+Query health data as JSON.
+
+**Path parameters:**
+
+| Parameter | Description |
+|-----------|-------------|
+| `table` | Any supported CLI metric name (40+ tables — e.g. `heart-rate`, `steps`, `hrv`, `blood-pressure`, `spo2`, `vo2max`, `sleep`, `workouts`; see [CLI Reference](/docs/cli-reference/)) |
+
+**Query parameters:**
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `from` | Filter records from this date (inclusive) | — |
+| `to` | Filter records to this date (inclusive) | — |
+| `limit` | Maximum records to return | `50` |
+
+**Response:** `200 OK` — JSON array of records
+
+```json
+[
+  {
+    "id": 1,
+    "source_name": "Siddhartha's Apple Watch",
+    "start_date": "2026-02-12 19:11:31",
+    "end_date": "2026-02-12 19:11:31",
+    "value": 72,
+    "unit": "count/min",
+    "created_at": "2026-02-12 14:24:12"
+  }
+]
+```
+
+**Examples:**
+
+```bash
+# Recent heart rate
+curl "http://localhost:8080/api/health/heart-rate?limit=5"
+
+# Steps in date range
+curl "http://localhost:8080/api/health/steps?from=2024-01-01&to=2024-06-30&limit=100"
+
+# All workouts
+curl "http://localhost:8080/api/health/workouts?limit=0"
+```
+
+---
+
+## Tailscale + iPhone Shortcuts
+
+The server is designed to receive uploads from iPhone over Tailscale:
+
+1. Run `healthsync server` on your Mac
+2. Both devices on the same Tailscale network
+3. Create an iPhone Shortcut that:
+   - Exports Apple Health data
+   - Sends it via `POST` to `http://<tailscale-ip>:8080/api/upload`
+4. Run the Shortcut weekly for fresh data
+
+
+The database is stored at `~/.healthsync/healthsync.db` by default. You can query it directly with `sqlite3` for advanced analysis.
+
+## Tables
+
+### Cardiac / Vitals
+
+### heart_rate
+
+```sql
+CREATE TABLE heart_rate (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_name TEXT NOT NULL,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    value REAL NOT NULL,          -- BPM
+    unit TEXT NOT NULL,           -- "count/min"
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(source_name, start_date, end_date, value)
+);
+```
+
+### steps
+
+```sql
+CREATE TABLE steps (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_name TEXT NOT NULL,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    value REAL NOT NULL,          -- count
+    unit TEXT NOT NULL DEFAULT 'count',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(source_name, start_date, end_date, value)
+);
+```
+
+### spo2
+
+```sql
+CREATE TABLE spo2 (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_name TEXT NOT NULL,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    value REAL NOT NULL,          -- fraction (0.98 = 98%)
+    unit TEXT NOT NULL DEFAULT '%',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(source_name, start_date, end_date, value)
+);
+```
+
+> **Note:** SpO2 values are stored as fractions (0.0–1.0), not percentages. 0.98 means 98%.
+
+### vo2_max
+
+```sql
+CREATE TABLE vo2_max (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_name TEXT NOT NULL,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    value REAL NOT NULL,          -- mL/min·kg
+    unit TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(source_name, start_date, end_date, value)
+);
+```
+
+### sleep
+
+```sql
+CREATE TABLE sleep (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_name TEXT NOT NULL,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    value TEXT NOT NULL,           -- sleep stage
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(source_name, start_date, end_date, value)
+);
+```
+
+> **Note:** The sleep table has no `unit` column — it stores category values, not quantities. Supports `--total` for nightly sleep duration totals (hours).
+
+**Sleep stage values:**
+
+| Value | Meaning |
+|-------|---------|
+| `HKCategoryValueSleepAnalysisInBed` | In bed |
+| `HKCategoryValueSleepAnalysisAsleepCore` | Core sleep |
+| `HKCategoryValueSleepAnalysisAsleepDeep` | Deep sleep |
+| `HKCategoryValueSleepAnalysisAsleepREM` | REM sleep |
+| `HKCategoryValueSleepAnalysisAwake` | Awake |
+| `HKCategoryValueSleepAnalysisAsleepUnspecified` | Unspecified |
+
+### resting_heart_rate
+
+```sql
+CREATE TABLE resting_heart_rate (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_name TEXT NOT NULL,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    value REAL NOT NULL,          -- count/min (BPM)
+    unit TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(source_name, start_date, end_date, value)
+);
+```
+
+### hrv
+
+```sql
+CREATE TABLE hrv (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_name TEXT NOT NULL,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    value REAL NOT NULL,          -- ms (SDNN)
+    unit TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(source_name, start_date, end_date, value)
+);
+```
+
+### heart_rate_recovery
+
+```sql
+CREATE TABLE heart_rate_recovery (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_name TEXT NOT NULL,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    value REAL NOT NULL,          -- count/min
+    unit TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(source_name, start_date, end_date, value)
+);
+```
+
+### respiratory_rate
+
+```sql
+CREATE TABLE respiratory_rate (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_name TEXT NOT NULL,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    value REAL NOT NULL,          -- breaths/min
+    unit TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(source_name, start_date, end_date, value)
+);
+```
+
+### blood_pressure
+
+Blood pressure is stored as a paired reading — systolic and diastolic are matched by `source_name + start_date` during parsing and written as a single row.
+
+```sql
+CREATE TABLE blood_pressure (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_name TEXT NOT NULL,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    systolic REAL NOT NULL,       -- mmHg
+    diastolic REAL NOT NULL,      -- mmHg
+    unit TEXT NOT NULL,           -- "mmHg"
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(source_name, start_date, end_date, systolic, diastolic)
+);
+```
+
+### Activity / Energy
+
+The following tables share the standard schema (`source_name, start_date, end_date, value REAL, unit TEXT`):
+
+- `active_energy` — active calories burned (kcal). Supports `--total` for deduplicated daily totals.
+- `basal_energy` — resting/basal calories burned (kcal). Supports `--total`.
+- `exercise_time` — exercise minutes
+- `stand_time` — stand minutes
+- `flights_climbed` — flights of stairs
+- `distance_walking_running` — walk/run distance
+- `distance_cycling` — cycling distance
+
+```sql
+CREATE TABLE active_energy (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_name TEXT NOT NULL,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    value REAL NOT NULL,          -- kcal
+    unit TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(source_name, start_date, end_date, value)
+);
+```
+
+### Body
+
+The following tables share the standard schema:
+
+- `body_mass` — body weight (kg/lb)
+- `body_mass_index` — BMI
+- `height` — height (m/ft)
+
+### Mobility / Walking
+
+The following tables share the standard schema:
+
+- `walking_speed` — m/s
+- `walking_step_length` — m
+- `walking_asymmetry` — %
+- `walking_double_support` — %
+- `walking_steadiness` — score
+- `stair_ascent_speed` — ft/s
+- `stair_descent_speed` — ft/s
+- `six_minute_walk` — m
+
+### Running metrics
+
+The following tables share the standard schema:
+
+- `running_speed` — m/s
+- `running_power` — W
+- `running_stride_length` — m
+- `running_ground_contact_time` — ms
+- `running_vertical_oscillation` — cm
+
+### Other quantity types
+
+The following tables share the standard schema:
+
+- `wrist_temperature` — °C deviation from baseline
+- `time_in_daylight` — minutes
+- `dietary_water` — mL/L
+- `physical_effort` — MET score
+- `walking_heart_rate` — BPM average while walking
+
+### mindful_sessions
+
+```sql
+CREATE TABLE mindful_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_name TEXT NOT NULL,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    value TEXT NOT NULL,           -- category value
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(source_name, start_date, end_date, value)
+);
+```
+
+> **Note:** No `unit` column — this is a category type. Duration can be derived from `end_date - start_date`.
+
+### stand_hours
+
+```sql
+CREATE TABLE stand_hours (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_name TEXT NOT NULL,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    value TEXT NOT NULL,           -- HKCategoryValueAppleStandHourStood or Idle
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(source_name, start_date, end_date, value)
+);
+```
+
+> **Note:** No `unit` column — this is a category type.
+
+### workouts
+
+```sql
+CREATE TABLE workouts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    activity_type TEXT NOT NULL,
+    source_name TEXT NOT NULL,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    duration REAL,                         -- minutes (nullable)
+    duration_unit TEXT,
+    total_distance REAL,                   -- nullable
+    total_distance_unit TEXT,
+    total_energy_burned REAL,              -- nullable
+    total_energy_burned_unit TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(activity_type, start_date, end_date, source_name)
+);
+```
+
+> **Note:** Distance and energy fields are nullable — not all workout types track them (e.g. Yoga has no distance).
+
+Common `activity_type` values: `HKWorkoutActivityTypeRunning`, `HKWorkoutActivityTypeWalking`, `HKWorkoutActivityTypeCycling`, `HKWorkoutActivityTypeYoga`, `HKWorkoutActivityTypeSwimming`, `HKWorkoutActivityTypeHighIntensityIntervalTraining`, `HKWorkoutActivityTypeTraditionalStrengthTraining`.
+
+## Date format
+
+All dates are stored as text in local time (timezone offset stripped during parsing):
+
+```
+2024-01-15 08:30:00
+```
+
+This format is compatible with SQLite's `date()`, `julianday()`, and other date functions. When filtering with `--from` / `--to`, use date prefixes — SQLite does string comparison, so `2024-01-01` matches all timestamps on that day.
+
+> **Note:** Databases parsed before v0.5.1 store timestamps with the timezone offset appended (e.g. `2024-01-15 08:30:00 +0530`), which causes `julianday()` and `date()` to return NULL. Re-run `healthsync parse` on your export to get normalized timestamps.
+
+## Useful queries
+
+### Daily step totals
+
+Prefer `healthsync query steps --total` — raw `SUM(value)` can double-count when both iPhone and Apple Watch record the same walk (`--total` deduplicates by source priority: Watch > iPhone > other):
+
+```bash
+healthsync query steps --total --from 2024-01-01
+```
+
+If querying a single source directly in SQL:
+
+```sql
+SELECT date(start_date) as day, ROUND(SUM(value)) as total_steps
+FROM steps
+WHERE source_name LIKE '%Watch%'
+GROUP BY day
+ORDER BY day DESC
+LIMIT 7;
+```
+
+### Average heart rate per day
+
+```sql
+SELECT date(start_date) as day,
+  ROUND(AVG(value), 1) as avg_hr,
+  MIN(value) as min_hr,
+  MAX(value) as max_hr
+FROM heart_rate
+GROUP BY day
+ORDER BY day DESC
+LIMIT 30;
+```
+
+### Sleep duration per night
+
+Always use `healthsync query sleep --total` for nightly totals:
+
+```bash
+healthsync query sleep --total --from 2024-01-01
+```
+
+`sleep --total` clusters `Asleep` segments into sessions (breaking on gaps > 2h) rather than using a fixed clock boundary — fixed-hour SQL grouping (such as `date(start_date, '-6 hours')`) splits nights that run past the cutoff across two dates. It returns `night`, `hours`, `naps` (daytime sleep kept separate from `hours`), `onset`, and `wake`, and omits nights where no data was recorded.
+
+To inspect raw sleep segments directly in SQL:
+
+```sql
+SELECT source_name, start_date, end_date, value
+FROM sleep
+WHERE start_date >= '2024-01-01' AND value LIKE '%Asleep%'
+ORDER BY start_date DESC
+LIMIT 50;
+```
+
+### Workout summary by type
+
+```sql
+SELECT activity_type,
+  COUNT(*) as count,
+  ROUND(AVG(duration), 1) as avg_min,
+  ROUND(SUM(total_energy_burned)) as total_kcal
+FROM workouts
+GROUP BY activity_type
+ORDER BY count DESC;
+```
+
+### Weekly VO2 Max trend
+
+```sql
+SELECT strftime('%Y-W%W', start_date) as week,
+  ROUND(AVG(value), 2) as avg_vo2
+FROM vo2_max
+GROUP BY week
+ORDER BY week DESC
+LIMIT 12;
+```
+
+## Deduplication
+
+All tables use `UNIQUE` constraints and `INSERT OR IGNORE` for idempotent imports. Re-running `healthsync parse` on the same export inserts 0 new rows.
+
+## Indexes
+
+All tables have an index on `start_date` for efficient date-range queries.
+
+
+## Currently parsed
+
+### Cardiac / Vitals
+
+| Table | Apple Health Type | Unit | Notes |
+|-------|-------------------|------|-------|
+| `heart_rate` | `HKQuantityTypeIdentifierHeartRate` | count/min (BPM) | High-frequency |
+| `resting_heart_rate` | `HKQuantityTypeIdentifierRestingHeartRate` | count/min | Daily reading |
+| `hrv` | `HKQuantityTypeIdentifierHeartRateVariabilitySDNN` | ms | Nightly SDNN |
+| `heart_rate_recovery` | `HKQuantityTypeIdentifierHeartRateRecoveryOneMinute` | count/min | Post-exercise |
+| `respiratory_rate` | `HKQuantityTypeIdentifierRespiratoryRate` | count/min | Breaths/min |
+| `blood_pressure` | `HKQuantityTypeIdentifierBloodPressureSystolic/Diastolic` | mmHg | Paired reading |
+| `spo2` | `HKQuantityTypeIdentifierOxygenSaturation` | % (stored 0-1) | 0.98 = 98% |
+| `vo2_max` | `HKQuantityTypeIdentifierVO2Max` | mL/min·kg | |
+
+### Activity / Energy
+
+| Table | Apple Health Type | Unit | Notes |
+|-------|-------------------|------|-------|
+| `steps` | `HKQuantityTypeIdentifierStepCount` | count | `--total` supported |
+| `active_energy` | `HKQuantityTypeIdentifierActiveEnergyBurned` | kcal | `--total` supported |
+| `basal_energy` | `HKQuantityTypeIdentifierBasalEnergyBurned` | kcal | `--total` supported |
+| `exercise_time` | `HKQuantityTypeIdentifierAppleExerciseTime` | min | |
+| `stand_time` | `HKQuantityTypeIdentifierAppleStandTime` | min | |
+| `flights_climbed` | `HKQuantityTypeIdentifierFlightsClimbed` | count | |
+| `distance_walking_running` | `HKQuantityTypeIdentifierDistanceWalkingRunning` | km/mi | |
+| `distance_cycling` | `HKQuantityTypeIdentifierDistanceCycling` | km/mi | |
+
+### Body
+
+| Table | Apple Health Type | Unit |
+|-------|-------------------|------|
+| `body_mass` | `HKQuantityTypeIdentifierBodyMass` | kg/lb |
+| `body_mass_index` | `HKQuantityTypeIdentifierBodyMassIndex` | count |
+| `height` | `HKQuantityTypeIdentifierHeight` | m/ft |
+
+### Mobility / Walking
+
+| Table | Apple Health Type | Unit |
+|-------|-------------------|------|
+| `walking_speed` | `HKQuantityTypeIdentifierWalkingSpeed` | m/s |
+| `walking_step_length` | `HKQuantityTypeIdentifierWalkingStepLength` | m |
+| `walking_asymmetry` | `HKQuantityTypeIdentifierWalkingAsymmetryPercentage` | % |
+| `walking_double_support` | `HKQuantityTypeIdentifierWalkingDoubleSupportPercentage` | % |
+| `walking_steadiness` | `HKQuantityTypeIdentifierAppleWalkingSteadiness` | % |
+| `stair_ascent_speed` | `HKQuantityTypeIdentifierStairAscentSpeed` | ft/s |
+| `stair_descent_speed` | `HKQuantityTypeIdentifierStairDescentSpeed` | ft/s |
+| `six_minute_walk` | `HKQuantityTypeIdentifierSixMinuteWalkTestDistance` | m |
+
+### Running metrics
+
+| Table | Apple Health Type | Unit |
+|-------|-------------------|------|
+| `running_speed` | `HKQuantityTypeIdentifierRunningSpeed` | m/s |
+| `running_power` | `HKQuantityTypeIdentifierRunningPower` | W |
+| `running_stride_length` | `HKQuantityTypeIdentifierRunningStrideLength` | m |
+| `running_ground_contact_time` | `HKQuantityTypeIdentifierRunningGroundContactTime` | ms |
+| `running_vertical_oscillation` | `HKQuantityTypeIdentifierRunningVerticalOscillation` | cm |
+
+### Sleep / Mindfulness / Category
+
+| Table | Apple Health Type | Notes |
+|-------|-------------------|-------|
+| `sleep` | `HKCategoryTypeIdentifierSleepAnalysis` | Sleep stages — no unit column; `--total` supported |
+| `mindful_sessions` | `HKCategoryTypeIdentifierMindfulSession` | Category — no unit column |
+| `stand_hours` | `HKCategoryTypeIdentifierAppleStandHour` | Category — no unit column |
+
+### Other
+
+| Table | Apple Health Type | Unit |
+|-------|-------------------|------|
+| `wrist_temperature` | `HKQuantityTypeIdentifierAppleSleepingWristTemperature` | °C deviation |
+| `time_in_daylight` | `HKQuantityTypeIdentifierTimeInDaylight` | min |
+| `dietary_water` | `HKQuantityTypeIdentifierDietaryWater` | mL/L |
+| `physical_effort` | `HKQuantityTypeIdentifierPhysicalEffort` | MET |
+| `walking_heart_rate` | `HKQuantityTypeIdentifierWalkingHeartRateAverage` | count/min |
+| `workouts` | All `HKWorkoutActivityType*` | varies |
+
+## Not yet parsed
+
+These types exist in Apple Health exports. [Open an issue](https://github.com/BRO3886/healthsync/issues) if you'd like support for any of them.
+
+### Audio exposure
+
+| Type | Description |
+|------|-------------|
+| `HKQuantityTypeIdentifierEnvironmentalAudioExposure` | Environmental noise level |
+| `HKQuantityTypeIdentifierHeadphoneAudioExposure` | Headphone volume level |
+| `HKQuantityTypeIdentifierEnvironmentalSoundReduction` | Sound reduction |
+
+### Other category types
+
+| Type | Description |
+|------|-------------|
+| `HKCategoryTypeIdentifierHandwashingEvent` | Handwashing events |
+| `HKCategoryTypeIdentifierToothbrushingEvent` | Toothbrushing events |
+| `HKCategoryTypeIdentifierMenstrualFlow` | Menstrual cycle tracking |
+
+
+## Architecture
+
+```
+healthsync/
+├── cmd/                       # Cobra CLI commands
+│   ├── root.go                # Root command, --db flag
+│   ├── parse.go               # Parse command with verbose logging
+│   ├── query.go               # Query with format options
+│   ├── db.go                  # Database stats (db info)
+│   ├── server.go              # HTTP server command
+│   ├── skills.go              # Skills install/uninstall/status
+│   ├── skills_embed.go        # go:embed for embedded skill files
+│   └── skills/healthsync/     # Embedded skill content (markdown docs)
+├── internal/
+│   ├── parser/                # Streaming XML parser
+│   │   ├── types.go           # Record/Workout structs
+│   │   └── xml.go             # DTD stripping, XML decode, zip support
+│   ├── storage/               # SQLite layer
+│   │   ├── sqlite.go          # DB init, schema, batch insert
+│   │   └── queries.go         # Query helpers, table name mapping
+│   ├── server/                # HTTP server
+│   │   ├── server.go          # Chi router, graceful shutdown
+│   │   └── handlers.go        # Upload, status, query endpoints
+│   ├── skills/                # Generic skill management package
+│   │   └── skills.go          # Install, Uninstall, DetectAgents, version tracking
+│   └── update/                # Background update check
+│       └── check.go           # GitHub releases check with 24h cache
+└── main.go
+```
+
+## Streaming XML parser
+
+Apple Health exports can be 950MB+. The parser uses constant memory (~10MB) by:
+
+1. **DTD stripping** — Apple's XML includes a DTD section that Go's `xml.Decoder` can't handle. We strip it using an `io.Pipe` goroutine that filters lines before the decoder sees them.
+
+2. **Token-based parsing** — `xml.NewDecoder` + `Token()` loop. Only calls `DecodeElement()` for `<Record>` and `<Workout>` start elements.
+
+3. **Type filtering** — Checks the `type` attribute before inserting. Skips unsupported record types (such as `EnvironmentalAudioExposure` or `HandwashingEvent`) without allocating.
+
+4. **Zip streaming** — Opens the zip, identifies the HealthKit XML entry by sniffing its content for `<HealthData ` (so localized filenames like `导出.xml` work without renaming), and streams directly from the zip reader. No extraction to disk needed.
+
+## Batch inserts
+
+Records are buffered in memory (1000 per batch) and inserted in a single transaction:
+
+```sql
+INSERT OR IGNORE INTO heart_rate (source_name, start_date, end_date, value, unit)
+VALUES (?,?,?,?,?), (?,?,?,?,?), ...
+```
+
+The `OR IGNORE` clause combined with `UNIQUE` constraints makes re-imports idempotent — running `healthsync parse` on the same file twice inserts 0 new rows.
+
+## Async uploads
+
+The HTTP server returns `202 Accepted` immediately and parses in a background goroutine. This prevents request timeouts on large files (~30s parse time).
+
+- Progress is tracked via `sync/atomic` counters
+- Status is polled via `GET /api/upload/status`
+- Only one parse job can run at a time (returns `409 Conflict` if busy)
+
+## SQLite configuration
+
+- **WAL mode** — Allows concurrent reads during server mode
+- **`synchronous=NORMAL`** — Good performance with WAL
+- **Pure Go driver** — `modernc.org/sqlite` requires no CGO, simplifying cross-compilation
+
+## Agent skills
+
+The `healthsync skills install` command writes documentation files to the AI agent's skill directory. The skill content is embedded directly in the binary using `go:embed`, so no network access or external files are needed at install time.
+
+```go
+//go:embed skills/healthsync
+var EmbeddedSkills embed.FS
+```
+
+The `internal/skills` package provides a generic implementation shared with other tools (rem, ical). It handles:
+
+- **Install** — copies embedded files to the target directory, writes a `.healthsync-version` file for update detection
+- **Uninstall** — removes the skill directory
+- **DetectAgents** — checks which agent directories exist on the system for smart preselection
+- **Version tracking** — compares installed version against the current binary version to detect outdated installs
+
+Supported agent targets:
+
+| Key | Directory | Compatible agents |
+|-----|-----------|-------------------|
+| `claude` | `~/.claude/skills/healthsync/` | Claude Code, Copilot, Cursor, OpenCode, Augment |
+| `codex` | `~/.agents/skills/healthsync/` | Codex CLI, Copilot, Windsurf, OpenCode, Augment |
+| `openclaw` | `~/.openclaw/skills/healthsync/` | OpenClaw |
+
+## Dependencies
+
+| Package | Purpose |
+|---------|---------|
+| `github.com/spf13/cobra` | CLI framework |
+| `github.com/go-chi/chi/v5` | HTTP router |
+| `modernc.org/sqlite` | Pure Go SQLite driver |
+| `github.com/jedib0t/go-pretty/v6` | Table output with unicode box-drawing borders |
+| `github.com/charmbracelet/huh` | Interactive terminal prompts (skills agent picker) |
+| `github.com/fatih/color` | Colored terminal output |
