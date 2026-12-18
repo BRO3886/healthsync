@@ -7,7 +7,7 @@ languageCode = "en-US"
 copyRight = "Copyright (c) 2026 Siddhartha Varma"
 
 [params]
-  description = "Your Apple Health data, locally stored and queryable by AI agents. Parse exports into SQLite."
+  description = "Your Apple Health data, locally stored and queryable by AI agents. Parse exports into SQLite. 650+ downloads."
   author = "Siddhartha Varma"
   twitterHandle = "@sidv_dev"
   ogImage = "/cover.png"
